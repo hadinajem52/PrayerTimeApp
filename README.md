@@ -118,6 +118,29 @@ eas build --platform ios
 ```
 
 #### Local Builds
+
+Install JDK 17 or 21 first. The build script selects a compatible JDK and skips
+newer Android Studio runtimes such as Java 25, which Gradle 8.13 cannot run on.
+
+For a signed Google Play Android App Bundle (AAB) on Windows, configure the
+untracked `keystore.properties` using `keystore.properties.example`, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-aab.ps1
+```
+
+The output is `android/app/build/outputs/bundle/release/app-release.aab`.
+Release 3.5.5 (version code 77) compiles against and targets Android 16 (API 36).
+Keep the version and version code in `app.json` and `android/app/build.gradle`
+in sync, and use a version code higher than every previously uploaded release.
+The API settings are defined in `android/build.gradle` and in the
+`expo-build-properties` plugin in `app.json` for Expo prebuilds.
+
+Upload the AAB to Google Play Console and test it on a testing track, including
+prayer alarms, notifications, widgets, Qibla permissions, back navigation, and
+screen insets on Android 16. Publish the compliant release to production to
+resolve the target API warning; changing the source alone does not update Play.
+
 ```bash
 # For Android APK
 npx expo run:android --variant release

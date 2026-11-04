@@ -89,3 +89,5 @@ venv/
 audio-sources/
 
 /.opencode
+/.playwright-mcp
+/.vscode

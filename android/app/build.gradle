@@ -33,8 +33,8 @@ android {
         applicationId 'com.hnjm123.ShiaPrayerLeb'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion 
-    versionCode 76
-    versionName "3.5.4"
+        versionCode 77
+        versionName "3.5.5"
     }
     signingConfigs {
         debug {

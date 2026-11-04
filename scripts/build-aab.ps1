@@ -5,10 +5,8 @@
 .DESCRIPTION
     Wraps `gradlew bundleRelease` with the three bits of care this project needs:
 
-    1. A working JDK. The machine JAVA_HOME may point at a directory that no
-       longer exists, and Gradle's error for that ("set to an invalid
-       directory") is easy to misread as a Gradle problem. Falls back through
-       the usual install locations.
+    1. A compatible JDK (17 or 21). Ignores missing installations and newer
+       Android Studio runtimes that Gradle 8.13 cannot run on.
 
     2. A clean Metro output directory. The React Native plugin writes bundled
        assets into build/generated/res/createBundleReleaseJsAndAssets and never
@@ -37,21 +35,36 @@ $repo = Split-Path -Parent $PSScriptRoot
 $androidDir = Join-Path $repo 'android'
 $aabPath = Join-Path $androidDir 'app\build\outputs\bundle\release\app-release.aab'
 $expectedSounds = 16
+$expectedSigningSha1 = '39:47:85:73:BB:36:D8:C1:BF:20:F5:B3:48:96:B0:B9:BB:46:62:F7'
 
 # --- 1. JDK ------------------------------------------------------------------
 $candidates = @(
+    (Get-ChildItem "$env:LOCALAPPDATA\Programs\Java\jdk-17*" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
     $env:JAVA_HOME
+    'C:\Program Files\Java\jdk-17'
     'C:\Program Files\Java\jdk-21'
     'C:\Program Files\Android\Android Studio\jbr'
     "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
     'C:\Program Files\Eclipse Adoptium\jdk-21'
 )
-$jdk = $candidates |
-    Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\java.exe')) } |
-    Select-Object -First 1
+$jdk = $null
+foreach ($candidate in ($candidates | Select-Object -Unique)) {
+    if (-not $candidate -or -not (Test-Path (Join-Path $candidate 'bin\java.exe'))) { continue }
+    $releaseFile = Join-Path $candidate 'release'
+    if (-not (Test-Path $releaseFile)) { continue }
+    $version = Select-String -LiteralPath $releaseFile -Pattern '^JAVA_VERSION="(\d+)'
+    if (-not $version) { continue }
+    $major = [int]$version.Matches[0].Groups[1].Value
+    if ($major -notin 17, 21) {
+        Write-Host "Skipping   : $candidate (Java $major; build requires 17 or 21)" -ForegroundColor DarkGray
+        continue
+    }
+    $jdk = $candidate
+    break
+}
 
 if (-not $jdk) {
-    throw "No usable JDK found. Tried:`n  $($candidates -join "`n  ")"
+    throw "No compatible JDK found. Install JDK 17 or 21 and set JAVA_HOME to it. Tried:`n  $($candidates -join "`n  ")"
 }
 $env:JAVA_HOME = $jdk
 Write-Host "JDK        : $jdk" -ForegroundColor DarkGray
@@ -66,7 +79,7 @@ if (Test-Path $generated) {
 # --- 3. Build ----------------------------------------------------------------
 Push-Location $androidDir
 try {
-    & .\gradlew.bat bundleRelease --console=plain
+    & .\gradlew.bat "-Dorg.gradle.java.home=$jdk" bundleRelease --console=plain
     if ($LASTEXITCODE -ne 0) { throw "gradlew bundleRelease failed (exit $LASTEXITCODE)" }
 }
 finally {
@@ -82,6 +95,16 @@ Write-Host ("Size       : {0:N2} MB" -f ((Get-Item $aabPath).Length / 1MB))
 if ($SkipVerify) { return }
 
 # --- 4. Verify ---------------------------------------------------------------
+$certificateInfo = & (Join-Path $jdk 'bin\keytool.exe') -printcert -jarfile $aabPath 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect the AAB signing certificate.' }
+$certificateMatch = [regex]::Match($certificateInfo, 'SHA1:\s*([A-Fa-f0-9:]+)')
+if (-not $certificateMatch.Success) { throw 'No signing certificate SHA1 found in the AAB.' }
+$signingSha1 = $certificateMatch.Groups[1].Value
+if ($signingSha1 -ne $expectedSigningSha1) {
+    throw "Wrong upload key. Expected SHA1 $expectedSigningSha1, found $signingSha1. Check keystore.properties."
+}
+Write-Host "Signing SHA1: $signingSha1" -ForegroundColor DarkGray
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($aabPath)
 try {

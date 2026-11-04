@@ -2,7 +2,7 @@
   "expo": {
     "name": "مواقيت الصلاة للشيعة",
     "slug": "ShiaPrayerLeb",
-    "version": "1.0.30",
+    "version": "3.5.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -24,7 +24,7 @@
       }
     },
     "android": {
-      "versionCode": 29,
+      "versionCode": 77,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -53,6 +53,10 @@
         "expo-build-properties",
         {
           "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0",
+            "kotlinVersion": "2.1.20",
             "ndkVersion": "27.1.12297006",
             "packagingOptions": {
               "useLegacyPackaging": false
